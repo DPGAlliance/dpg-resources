@@ -1,7 +1,7 @@
 """Vendor-neutral tracing: one JSON line per chat model call.
 
-Records metadata only (provider, model, latency, token counts, sizes), never
-prompt or completion text.
+Records metadata only (provider, model, LangGraph node, latency, token counts,
+sizes), never prompt or completion text.
 """
 
 import json
@@ -38,6 +38,8 @@ class JsonlTraceHandler(BaseCallbackHandler):
             "start": time.perf_counter(),
             "provider": metadata.get("ls_provider"),
             "model": metadata.get("ls_model_name"),
+            # Set by LangGraph for calls made inside a graph node, else None.
+            "node": metadata.get("langgraph_node"),
             "input_chars": sum(len(m.text) for batch in messages for m in batch),
         }
 
@@ -71,6 +73,7 @@ class JsonlTraceHandler(BaseCallbackHandler):
             "run_id": str(run_id),
             "provider": run["provider"],
             "model": run["model"],
+            "node": run["node"],
             "latency_ms": round((time.perf_counter() - run["start"]) * 1000, 1),
             "input_chars": run["input_chars"],
             **fields,

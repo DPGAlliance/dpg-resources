@@ -9,6 +9,10 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableConfig
 
+from pidemo.domain.errors import EmptyTextError
+
+__all__ = ["PROMPT", "EmptyTextError", "Summarizer", "Summary"]
+
 PROMPT = ChatPromptTemplate.from_messages(
     [
         (
@@ -21,10 +25,6 @@ PROMPT = ChatPromptTemplate.from_messages(
         ("human", "{text}"),
     ]
 )
-
-
-class EmptyTextError(ValueError):
-    pass
 
 
 @dataclass(frozen=True)

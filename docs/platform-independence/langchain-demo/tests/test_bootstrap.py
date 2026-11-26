@@ -1,10 +1,21 @@
+import asyncio
+
 import pytest
 from conftest import make_settings
 from langchain_ollama import ChatOllama
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langsmith.utils import tracing_is_enabled
 
 from pidemo.adapters.observability.local_log import JsonlTraceHandler
-from pidemo.bootstrap import build_callbacks, build_chat_model
+from pidemo.bootstrap import (
+    build_callbacks,
+    build_chat_model,
+    build_checkpointer,
+    build_services,
+)
+from pidemo.domain.summarize import Summarizer
+from pidemo.domain.triage.service import TriageService
 
 
 def test_defaults_to_self_hosted_ollama():
@@ -52,3 +63,43 @@ def test_langsmith_opt_in_enables_tracing(monkeypatch):
     )
     assert callbacks == []
     assert tracing_is_enabled()
+
+
+def test_checkpointer_defaults_to_local_sqlite():
+    assert make_settings().checkpointer == "sqlite"
+
+
+def test_build_services_wires_both_use_cases(tmp_path):
+    settings = make_settings(
+        tracing="none", checkpointer="sqlite", sqlite_path=tmp_path / "c.sqlite"
+    )
+
+    async def build():
+        async with build_services(settings) as services:
+            return services
+
+    services = asyncio.run(build())
+    assert isinstance(services.summarizer, Summarizer)
+    assert isinstance(services.triage, TriageService)
+    assert (tmp_path / "c.sqlite").exists()
+
+
+def test_postgres_requires_url():
+    async def build():
+        async with build_checkpointer(make_settings(checkpointer="postgres")):
+            pass
+
+    with pytest.raises(ValueError, match="POSTGRES_URL"):
+        asyncio.run(build())
+
+
+@pytest.mark.parametrize("kind", ["memory", "sqlite"])
+def test_checkpointer_selection(kind, tmp_path):
+    settings = make_settings(checkpointer=kind, sqlite_path=tmp_path / "c.sqlite")
+
+    async def open_saver():
+        async with build_checkpointer(settings) as saver:
+            return type(saver)
+
+    expected = {"memory": InMemorySaver, "sqlite": AsyncSqliteSaver}[kind]
+    assert asyncio.run(open_saver()) is expected

@@ -16,9 +16,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM python:3.13-slim-trixie
 RUN useradd --create-home --uid 10001 app \
-    && mkdir -p /app/traces && chown app:app /app/traces
+    && mkdir -p /app/traces /app/data && chown app:app /app/traces /app/data
 COPY --from=build /app/.venv /app/.venv
-ENV PATH=/app/.venv/bin:$PATH HOST=0.0.0.0 PORT=8000 TRACE_LOG_PATH=/app/traces/llm.jsonl
+ENV PATH=/app/.venv/bin:$PATH HOST=0.0.0.0 PORT=8000 \
+    TRACE_LOG_PATH=/app/traces/llm.jsonl SQLITE_PATH=/app/data/checkpoints.sqlite
 WORKDIR /app
 USER app
 EXPOSE 8000

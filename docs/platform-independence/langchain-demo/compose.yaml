@@ -14,11 +14,27 @@ services:
     image: ollama/ollama:0.40.16
     environment:
       OLLAMA_HOST: http://ollama:11434
-    entrypoint: ["ollama", "pull", "${LLM_MODEL:-llama3.2:1b}"]
+    entrypoint: ["ollama", "pull", "${LLM_MODEL:-llama3.2:3b}"]
     depends_on:
       ollama:
         condition: service_healthy
     restart: "no"
+
+  # LangGraph checkpoint store (open source). Only used when
+  # CHECKPOINTER=postgres, which is the compose default.
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: pidemo
+      POSTGRES_PASSWORD: pidemo
+      POSTGRES_DB: pidemo
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pidemo", "-d", "pidemo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   app:
     build:
@@ -30,17 +46,24 @@ services:
         required: false
     environment:
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
-      LLM_MODEL: ${LLM_MODEL:-llama3.2:1b}
+      LLM_MODEL: ${LLM_MODEL:-llama3.2:3b}
       LLM_BASE_URL: ${LLM_BASE_URL-http://ollama:11434}
       TRACING: ${TRACING:-local}
+      CHECKPOINTER: ${CHECKPOINTER:-postgres}
+      POSTGRES_URL: ${POSTGRES_URL:-postgresql://pidemo:pidemo@postgres:5432/pidemo}
     ports:
       - "${APP_PORT:-8000}:8000"
     volumes:
       - traces:/app/traces
+      - data:/app/data
     depends_on:
       ollama-pull:
         condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
 
 volumes:
   ollama:
+  postgres:
   traces:
+  data:

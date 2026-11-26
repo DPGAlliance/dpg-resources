@@ -1,6 +1,7 @@
 .venv
 .env
 traces
+data
 tasks
 tests
 **/__pycache__
